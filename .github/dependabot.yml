@@ -11,6 +11,7 @@ updates:
       interval: 'weekly'
       timezone: 'Europe/Berlin'
       day: 'thursday'
+      time: '12:30'
     open-pull-requests-limit: 15
     assignees:
       - 'ltspicer'
@@ -30,6 +31,7 @@ updates:
       interval: 'weekly'
       timezone: 'Europe/Berlin'
       day: 'thursday'
+      time: '12:30'
     open-pull-requests-limit: 15
     assignees:
       - 'ltspicer'
