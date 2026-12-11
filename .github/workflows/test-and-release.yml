@@ -41,11 +41,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        node-version: [22.x, 24.x, 26.x]
-        os: [ubuntu-latest, windows-latest]
-        include:
-          - os: macos-latest
-            node-version: 22.x
+        node-version: [22.x, 24.x]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
     steps:
       - uses: ioBroker/testing-action-adapter@v1
         with:
