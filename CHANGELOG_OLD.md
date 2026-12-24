@@ -1,4 +1,8 @@
 # Older changes
+## 1.9.1 (2026-05-22)
+
+- Fix: Prevent crash on network errors by safely handling axios exceptions & Remove unused main1.js backup file
+
 ## 1.9.0 (2026-05-03)
 - (copilot) Adapter requires node.js >= 22 now
 

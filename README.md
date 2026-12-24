@@ -29,8 +29,7 @@ This is impractical, since that is in the middle of the heating season.<br>
 This adapter can calculate annual usage based on a specific month.<br>
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 1.10.2 (2026-12-24)
 
 - Provisional. Currently, there are no calculatedRemaining.json and oilUsage.json files. Because heizoel24 has changed the login process.
 
@@ -50,10 +49,6 @@ This adapter can calculate annual usage based on a specific month.<br>
 
 - Fix: Prevent crash on network errors by safely handling axios exceptions…
 - Issues E0036 & E5050 resolved
-
-### 1.9.1 (2026-05-22)
-
-- Fix: Prevent crash on network errors by safely handling axios exceptions & Remove unused main1.js backup file
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
