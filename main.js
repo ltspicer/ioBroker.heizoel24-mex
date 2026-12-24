@@ -194,27 +194,25 @@ class Heizoel24Mex extends utils.Adapter {
 
     async login(username, passwort) {
         this.log.debug('Login in...');
-        this.username = username;
-        this.passwort = passwort;
-        this.url = 'https://api.heizoel24.de/app/api/app/Login';
-        this.newHeaders = { 'Content-type': 'application/json' };
+        this.authCookie = '';
+        this.url = 'https://www.heizoel24.de/api/account/anmelden';
+        this.newHeaders = { 'Content-Type': 'application/json' };
         try {
             const reply = await axios.post(
                 this.url,
-                { Password: this.passwort, Username: this.username },
+                { Login: { UserName: username, Password: passwort } },
                 { headers: this.newHeaders },
             );
-            if (reply.status === 200) {
+            if (reply.status === 200 && reply.data?.Success) {
+                const setCookies = reply.headers['set-cookie'] || [];
+                this.authCookie = (Array.isArray(setCookies) ? setCookies : [setCookies])
+                    .map(cookie => cookie.split(';')[0])
+                    .filter(Boolean)
+                    .join('; ');
                 this.log.debug('Login OK');
-                const reply_json = reply.data;
-                if (reply_json['ResultCode'] === 0) {
-                    const session_id = reply_json['SessionId'];
-                    this.log.debug(`Session ID: ${session_id}`);
-                    this.log.debug('Logged in');
-                    return [true, session_id];
-                }
-                this.log.error('ResultCode not 0. No session ID received!');
+                return [true, reply.data.SessionId || null];
             }
+            this.log.error('Login failed! Heizoel24 did not confirm a successful login.');
         } catch (error) {
             const errorMsg = error.response?.status
                 ? `Login failed! Error: ${error.response.status}`
@@ -245,7 +243,7 @@ class Heizoel24Mex extends utils.Adapter {
         }
     }
 
-    async getMexData(username, passwort, sensor_id) {
+    async getMexData(username, passwort) {
         const [login_status, session_id] = await this.login(username, passwort);
         if (!login_status) {
             return [false, false];
@@ -253,25 +251,28 @@ class Heizoel24Mex extends utils.Adapter {
 
         this.log.debug('Refresh sensor data cache...');
 
-        const url1 = `https://api.heizoel24.de/app/api/app/GetDashboardData/${session_id}/2/${sensor_id}/False`;
-        const url2 = `https://api.heizoel24.de/app/api/app/GetOilUsage/${session_id}/False`;
+        const url1 = 'https://www.heizoel24.de/api/customer/mex/dashboard/get';
 
         try {
-            const reply1 = await axios.get(url1);
+            const authConfig = this.authCookie ? { headers: { Cookie: this.authCookie } } : {};
+            const reply1 = await axios.get(url1, authConfig);
             if (reply1.status !== 200) {
                 this.log.error('Dashboard data unsuccessful.');
                 return [false, false];
             }
 
-            try {
-                const r2 = await axios.get(url2);
-                if (r2.status === 200) {
-                    this.oil_usage = r2.data;
-                } else {
-                    this.log.warn('Oil consumption could not be loaded (status ≠ 200).');
+            if (session_id) {
+                const url2 = `https://api.heizoel24.de/app/api/app/GetOilUsage/${session_id}/False`;
+                try {
+                    const r2 = await axios.get(url2);
+                    if (r2.status === 200) {
+                        this.oil_usage = r2.data;
+                    } else {
+                        this.log.warn('Oil consumption could not be loaded (status ≠ 200).');
+                    }
+                } catch (e) {
+                    this.log.warn(`Error retrieving oil consumption: ${e?.response?.status || e.message}`);
                 }
-            } catch (e) {
-                this.log.warn(`Error retrieving oil consumption: ${e?.response?.status || e.message}`);
             }
 
             this.log.debug('Dashboard data successfully received.');
@@ -286,7 +287,7 @@ class Heizoel24Mex extends utils.Adapter {
     }
 
     async mainRoutine(client, username, passwort, mqtt_active, sensor_id, storeJson, storeDir, reference_month) {
-        const [daten, session_id] = await this.getMexData(username, passwort, sensor_id);
+        const [daten, session_id] = await this.getMexData(username, passwort);
         if (daten === false) {
             this.log.error('No data received');
             if (mqtt_active) {
@@ -326,10 +327,10 @@ class Heizoel24Mex extends utils.Adapter {
             );
         }
 
-        const items = datenJson['Items'][0];
+        const items = datenJson['Items'][sensor_id - 1];
 
         // Rohwert von Batteriespannung holen
-        const rawBattery = datenJson?.Items?.[0]?.Battery;
+        const rawBattery = items?.Battery;
 
         // Nur akzeptieren, wenn eine gültige Zahl ist
         const batteryVoltage = typeof rawBattery === 'number' && Number.isFinite(rawBattery) ? rawBattery : null;
@@ -391,21 +392,26 @@ class Heizoel24Mex extends utils.Adapter {
         }
 
         const sensorId = this.contentItems[1]; // get SensorId
-        let zukunftsDaten = await this.getCalculateRemaining(sensorId, session_id);
+        let zukunftsDaten = session_id ? await this.getCalculateRemaining(sensorId, session_id) : null;
         if (zukunftsDaten === 'error') {
             this.log.debug('Error. No data received.');
             await this.noDataReceived(sensor_id);
             return false;
         }
+        if (!session_id) {
+            this.log.debug('No legacy SessionId returned. CalculatedRemaining request skipped.');
+        }
 
         if (storeJson) {
-            try {
-                const json = JSON.stringify(zukunftsDaten, null, 4);
-                fs.writeFileSync(`${storeDir}/calculatedRemaining.json`, json, 'utf8');
-            } catch {
-                this.log.warn(
-                    'calculatedRemaining.json file not saved. Have ioBroker write permissions in the specified folder?',
-                );
+            if (zukunftsDaten) {
+                try {
+                    const json = JSON.stringify(zukunftsDaten, null, 4);
+                    fs.writeFileSync(`${storeDir}/calculatedRemaining.json`, json, 'utf8');
+                } catch {
+                    this.log.warn(
+                        'calculatedRemaining.json file not saved. Have ioBroker write permissions in the specified folder?',
+                    );
+                }
             }
             if (this.oil_usage) {
                 try {
@@ -427,33 +433,56 @@ class Heizoel24Mex extends utils.Adapter {
             }
         }
 
-        await this.setObjectNotExistsAsync(`${sensor_id.toString()}.CalculatedRemaining`, {
-            type: 'channel',
-            common: {
-                name: 'CalculatedRemaining',
-            },
-            native: {},
-        });
+        if (zukunftsDaten) {
+            await this.setObjectNotExistsAsync(`${sensor_id.toString()}.CalculatedRemaining`, {
+                type: 'channel',
+                common: {
+                    name: 'CalculatedRemaining',
+                },
+                native: {},
+            });
 
-        zukunftsDaten = zukunftsDaten['ConsumptionCurveResult'];
-        let jsonData = '[\n';
-        let unixTimestamp = 0;
-        let key = '';
-        let datum = '';
+            zukunftsDaten = zukunftsDaten['ConsumptionCurveResult'];
+            let jsonData = '[\n';
+            let unixTimestamp = 0;
+            let key = '';
+            let datum = '';
 
-        let n = 0;
-        for (key in zukunftsDaten) {
-            datum = key.split('T')[0];
-            if (n % 14 == 0) {
-                // Only every 14 days
-                if (mqtt_active) {
-                    await this.sendMqtt(
-                        sensor_id,
-                        mqtt_active,
-                        client,
-                        `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Date`,
-                        datum,
-                    );
+            let n = 0;
+            for (key in zukunftsDaten) {
+                datum = key.split('T')[0];
+                if (n % 14 == 0) {
+                    // Only every 14 days
+                    if (mqtt_active) {
+                        await this.sendMqtt(
+                            sensor_id,
+                            mqtt_active,
+                            client,
+                            `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Date`,
+                            datum,
+                        );
+                        await this.sendMqtt(
+                            sensor_id,
+                            mqtt_active,
+                            client,
+                            `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Liter`,
+                            zukunftsDaten[key].toString(),
+                        );
+                    }
+                    unixTimestamp = new Date(datum).getTime() / 1000;
+                    jsonData = `${jsonData}    {"ts": ${unixTimestamp}, "val": ${zukunftsDaten[key].toString()}},\n`;
+                }
+                n++;
+            }
+            if (mqtt_active) {
+                await this.sendMqtt(
+                    sensor_id,
+                    mqtt_active,
+                    client,
+                    `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Date`,
+                    datum,
+                );
+                try {
                     await this.sendMqtt(
                         sensor_id,
                         mqtt_active,
@@ -461,57 +490,36 @@ class Heizoel24Mex extends utils.Adapter {
                         `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Liter`,
                         zukunftsDaten[key].toString(),
                     );
+                } catch {
+                    this.log.debug('CalculatedRemaining is empty');
                 }
-                unixTimestamp = new Date(datum).getTime() / 1000;
-                jsonData = `${jsonData}    {"ts": ${unixTimestamp}, "val": ${zukunftsDaten[key].toString()}},\n`;
             }
-            n++;
-        }
-        if (mqtt_active) {
-            await this.sendMqtt(
-                sensor_id,
-                mqtt_active,
-                client,
-                `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Date`,
-                datum,
-            );
+
+            this.log.debug(`${n.toString()} future days saved`);
+            unixTimestamp = new Date(datum).getTime() / 1000;
             try {
-                await this.sendMqtt(
-                    sensor_id,
-                    mqtt_active,
-                    client,
-                    `CalculatedRemaining/Today+${String(n).padStart(4, '0')} Days.Liter`,
-                    zukunftsDaten[key].toString(),
-                );
+                jsonData = `${jsonData}    {"ts": ${unixTimestamp}, "val": ${zukunftsDaten[key].toString()}}\n]`;
             } catch {
                 this.log.debug('CalculatedRemaining is empty');
             }
-        }
 
-        this.log.debug(`${n.toString()} future days saved`);
-        unixTimestamp = new Date(datum).getTime() / 1000;
-        try {
-            jsonData = `${jsonData}    {"ts": ${unixTimestamp}, "val": ${zukunftsDaten[key].toString()}}\n]`;
-        } catch {
-            this.log.debug('CalculatedRemaining is empty');
+            await this.setObjectNotExistsAsync(`${sensor_id.toString()}.CalculatedRemaining.JsonForEcharts`, {
+                type: 'state',
+                common: {
+                    name: 'OilLevelsInTheFuture',
+                    type: 'string',
+                    role: 'value',
+                    unit: '',
+                    read: true,
+                    write: false,
+                },
+                native: {},
+            });
+            await this.setStateAsync(`${sensor_id.toString()}.CalculatedRemaining.JsonForEcharts`, {
+                val: jsonData,
+                ack: true,
+            });
         }
-
-        await this.setObjectNotExistsAsync(`${sensor_id.toString()}.CalculatedRemaining.JsonForEcharts`, {
-            type: 'state',
-            common: {
-                name: 'OilLevelsInTheFuture',
-                type: 'string',
-                role: 'value',
-                unit: '',
-                read: true,
-                write: false,
-            },
-            native: {},
-        });
-        await this.setStateAsync(`${sensor_id.toString()}.CalculatedRemaining.JsonForEcharts`, {
-            val: jsonData,
-            ack: true,
-        });
 
         // OilUsage verarbeiten und senden
         if (this.oil_usage && this.oil_usage['Values']) {
@@ -679,63 +687,64 @@ class Heizoel24Mex extends utils.Adapter {
         }
 
         // Yearly oil usage
+        if (this.oil_usage?.Values) {
+            const entries = Object.entries(this.oil_usage.Values).map(([dateStr, value]) => {
+                const [y, m] = dateStr.split('T')[0].split('-');
+                return {
+                    date: new Date(Number(y), Number(m) - 1, 1), // IMMER Monatsanfang
+                    value,
+                };
+            });
 
-        const entries = Object.entries(this.oil_usage.Values).map(([dateStr, value]) => {
-            const [y, m] = dateStr.split('T')[0].split('-');
-            return {
-                date: new Date(Number(y), Number(m) - 1, 1), // IMMER Monatsanfang
-                value,
-            };
-        });
+            // Sortieren (aufsteigend)
+            entries.sort((a, b) => a.date - b.date);
 
-        // Sortieren (aufsteigend)
-        entries.sort((a, b) => a.date - b.date);
+            // Alle Jahre extrahieren
+            const minYear = Math.min(...entries.map(e => e.date.getFullYear()));
 
-        // Alle Jahre extrahieren
-        const minYear = Math.min(...entries.map(e => e.date.getFullYear()));
-
-        await this.setObjectNotExistsAsync(`${sensor_id.toString()}.AnnualConsumption`, {
-            type: 'channel',
-            common: {
-                name: 'AnnualConsumption',
-            },
-            native: {},
-        });
-
-        const now = new Date();
-        const currentYear = now.getFullYear();
-
-        for (let year = minYear + 1; year <= currentYear; year++) {
-            const monthStr = reference_month.toString().padStart(2, '0');
-            const dpId = `${sensor_id}.AnnualConsumption.${year}-${monthStr}`;
-
-            // DP anlegen
-            await this.setObjectNotExistsAsync(dpId, {
-                type: 'state',
+            await this.setObjectNotExistsAsync(`${sensor_id.toString()}.AnnualConsumption`, {
+                type: 'channel',
                 common: {
-                    name: `Annual consumption for ${year}-${monthStr}`,
-                    type: 'number',
-                    role: 'value',
-                    unit: 'L',
-                    read: true,
-                    write: false,
+                    name: 'AnnualConsumption',
                 },
                 native: {},
             });
 
-            const value = await this.calcAnnualFor(entries, year, reference_month);
+            const now = new Date();
+            const currentYear = now.getFullYear();
 
-            await this.setStateAsync(dpId, value, true);
+            for (let year = minYear + 1; year <= currentYear; year++) {
+                const monthStr = reference_month.toString().padStart(2, '0');
+                const dpId = `${sensor_id}.AnnualConsumption.${year}-${monthStr}`;
 
-            // MQTT senden
-            if (mqtt_active) {
-                const topic = `AnnualConsumption/${year}-${monthStr}`;
+                // DP anlegen
+                await this.setObjectNotExistsAsync(dpId, {
+                    type: 'state',
+                    common: {
+                        name: `Annual consumption for ${year}-${monthStr}`,
+                        type: 'number',
+                        role: 'value',
+                        unit: 'L',
+                        read: true,
+                        write: false,
+                    },
+                    native: {},
+                });
 
-                if (value === null) {
-                    this.log.debug(`MQTT: ${topic} omitted, because value is null (not enough months)`);
-                } else {
-                    await this.sendMqtt(sensor_id, mqtt_active, client, topic, value.toString());
-                    this.log.debug(`MQTT sent: ${topic} = ${value}`);
+                const value = await this.calcAnnualFor(entries, year, reference_month);
+
+                await this.setStateAsync(dpId, value, true);
+
+                // MQTT senden
+                if (mqtt_active) {
+                    const topic = `AnnualConsumption/${year}-${monthStr}`;
+
+                    if (value === null) {
+                        this.log.debug(`MQTT: ${topic} omitted, because value is null (not enough months)`);
+                    } else {
+                        await this.sendMqtt(sensor_id, mqtt_active, client, topic, value.toString());
+                        this.log.debug(`MQTT sent: ${topic} = ${value}`);
+                    }
                 }
             }
         }
