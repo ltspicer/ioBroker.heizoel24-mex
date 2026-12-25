@@ -627,7 +627,7 @@ class Heizoel24Mex extends utils.Adapter {
                 count++;
             }
 
-            this.log.debug(`${count.toString()} OilUsage-Einträge verarbeitet`);
+            this.log.debug(`${count.toString()} processed OilUsage entries`);
 
             // Letztes Komma ersetzen
             if (count > 0) {
