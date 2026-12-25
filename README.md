@@ -29,6 +29,11 @@ This is impractical, since that is in the middle of the heating season.<br>
 This adapter can calculate annual usage based on a specific month.<br>
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- new translation IT, PT, FR in common.news
+
 ### 1.10.4 (2026-12-25)
 
 - Bugfix Sensor ID
