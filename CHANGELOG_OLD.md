@@ -1,4 +1,9 @@
 # Older changes
+## 1.9.2 (2026-05-26)
+
+- Fix: Prevent crash on network errors by safely handling axios exceptions…
+- Issues E0036 & E5050 resolved
+
 ## 1.9.1 (2026-05-22)
 
 - Fix: Prevent crash on network errors by safely handling axios exceptions & Remove unused main1.js backup file

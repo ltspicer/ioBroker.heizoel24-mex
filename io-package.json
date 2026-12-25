@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "heizoel24-mex",
-    "version": "1.10.2",
+    "version": "1.10.3",
     "news": {
+      "1.10.3": {
+        "en": "JSONs are being received again.\nJsonForEcharts are being generated again.",
+        "de": "JSONs werden wieder empfangen.\nJSONForeCharts werden wieder generiert.",
+        "ru": "JSON снова принимаются.\nJSONForeCharts снова генерируется.",
+        "pt": "JSONs voltaram a ser recebidos.\nO JSONForechart é gerado novamente.",
+        "nl": "JSON's worden opnieuw ontvangen.\nJSONForeCharts worden opnieuw gegenereerd.",
+        "fr": "Les JSON sont de nouveau reçus.\nLes JSONForeCharts sont à nouveau générés.",
+        "it": "I JSON vengono ricevuti di nuovo.\nJsonForeCharts viene generato di nuovo.",
+        "es": "Los JSON se están recibiendo de nuevo.\nLos JSONForecharts se están generando de nuevo.",
+        "pl": "JSONs są ponownie przyjmowani.\nJSONForeCharts są generowane ponownie.",
+        "uk": "Знову надходять JSONs.\nJSONForeCharts створюються знову.",
+        "zh-cn": "又收到了 JSON。\nJsonForeCharts 再次生成。"
+      },
       "1.10.2": {
         "en": "Provisional. Currently, there are no calculatedRemaining.json and oilUsage.json files. Because heizoel24 has changed the login process.",
         "de": "Vorläufig. Derzeit gibt es keine CalculatedRemaining.json und oilUsage.json. Weil heizoel24 den Login-Prozess geändert hat.",
@@ -80,19 +93,6 @@
         "pl": "Fix: Zapobieganie awarii błędów sieciowych przez bezpieczną obsługę wyjątków axios & Usuń niewykorzystany plik kopii zapasowej main1.js",
         "uk": "Виправлення: Запобігти збиток на мережевих помилках, безпечно обробляти винятки axios та видалити невикористаний файл резервного копіювання основних1.js",
         "zh-cn": "修复: 安全处理 arxios 例外并删除未使用的主机1.js 备份文件, 防止网络错误发生崩溃"
-      },
-      "1.9.0": {
-        "en": "Adapter requires node.js >= 22 now",
-        "de": "Adapter benötigt node.js >= 22 jetzt",
-        "ru": "Адаптер требует node.js >= 22 сейчас",
-        "pt": "Adaptador requer nod.js >= 22 agora",
-        "nl": "Voor de adapter zijn node.js < 22 nu nodig",
-        "fr": "Adaptateur nécessite node.js >= 22 maintenant",
-        "it": "Adattatore richiede node.js >= 22 ora",
-        "es": "Adaptador requiere node.js ю= 22 ahora",
-        "pl": "Adapter wymaga node.js > = 22",
-        "uk": "Адаптер вимагає node.js >= 22 тепер",
-        "zh-cn": "适配器需要节点.js 现在22"
       }
     },
     "titleLang": {

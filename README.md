@@ -29,8 +29,7 @@ This is impractical, since that is in the middle of the heating season.<br>
 This adapter can calculate annual usage based on a specific month.<br>
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 1.10.3 (2026-12-25)
 
 - JSONs are being received again.
 - JsonForEcharts are being generated again.
@@ -50,11 +49,6 @@ This adapter can calculate annual usage based on a specific month.<br>
 ### 1.9.3 (2026-05-29)
 
 - Translation issues resolved
-
-### 1.9.2 (2026-05-26)
-
-- Fix: Prevent crash on network errors by safely handling axios exceptions…
-- Issues E0036 & E5050 resolved
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
