@@ -29,6 +29,12 @@ This is impractical, since that is in the middle of the heating season.<br>
 This adapter can calculate annual usage based on a specific month.<br>
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- JSONs are being received again.
+- JsonForEcharts are being generated again.
+
 ### 1.10.2 (2026-12-24)
 
 - Provisional. Currently, there are no calculatedRemaining.json and oilUsage.json files. Because heizoel24 has changed the login process.

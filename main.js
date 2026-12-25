@@ -21,6 +21,7 @@ class Heizoel24Mex extends utils.Adapter {
         this.on('unload', this.onUnload.bind(this));
 
         this.oil_usage = null;
+        this.authToken = '';
 
         this.Items = [
             { id: 'DataReceived', role: 'indicator', unit: '', type: 'boolean' },
@@ -195,13 +196,17 @@ class Heizoel24Mex extends utils.Adapter {
     async login(username, passwort) {
         this.log.debug('Login in...');
         this.authCookie = '';
-        this.url = 'https://www.heizoel24.de/api/account/anmelden';
-        this.newHeaders = { 'Content-Type': 'application/json' };
+        this.authToken = '';
+        const headers = { 'Content-Type': 'application/json' };
+        let sessionId = null;
+        let legacyLoginOk = false;
+
+        // Retain the existing session login for the dashboard data used by this adapter.
         try {
             const reply = await axios.post(
-                this.url,
+                'https://www.heizoel24.de/api/account/anmelden',
                 { Login: { UserName: username, Password: passwort } },
-                { headers: this.newHeaders },
+                { headers },
             );
             if (reply.status === 200 && reply.data?.Success) {
                 const setCookies = reply.headers['set-cookie'] || [];
@@ -209,38 +214,109 @@ class Heizoel24Mex extends utils.Adapter {
                     .map(cookie => cookie.split(';')[0])
                     .filter(Boolean)
                     .join('; ');
-                this.log.debug('Login OK');
-                return [true, reply.data.SessionId || null];
+                sessionId = reply.data.SessionId || null;
+                legacyLoginOk = true;
+            } else {
+                this.log.warn('Legacy session login did not return a session.');
             }
-            this.log.error('Login failed! Heizoel24 did not confirm a successful login.');
         } catch (error) {
-            const errorMsg = error.response?.status
-                ? `Login failed! Error: ${error.response.status}`
-                : `Login failed! Error: ${error.message || error}`;
-            this.log.error(errorMsg);
-            this.terminate(2);
+            const status = error.response?.status || error.message || error;
+            this.log.warn(`Legacy session login could not be completed: ${status}`);
         }
+
+        // The current dashboard data endpoints use the website's Bearer token.
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.at', 'https://www.heizoel24.ch'];
+        let tokenError = 'no successful response';
+        for (const host of hosts) {
+            try {
+                const tokenReply = await axios.post(
+                    `${host}/api/account/jwt/anmelden`,
+                    { UserName: username, Password: passwort },
+                    { headers },
+                );
+                if (tokenReply.status === 200 && tokenReply.data?.success && tokenReply.data?.token) {
+                    this.authToken = tokenReply.data.token;
+                    break;
+                }
+                tokenError = `no token returned by ${host}`;
+            } catch (error) {
+                tokenError = error.response?.status || error.message || error;
+            }
+        }
+        if (!this.authToken) {
+            this.log.warn(`Web API token could not be loaded from .de, .at, or .ch: ${tokenError}`);
+        }
+
+        if (legacyLoginOk || this.authToken) {
+            this.log.debug('Login OK');
+            return [true, sessionId];
+        }
+
+        this.log.error('Login failed! Heizoel24 did not confirm a successful login.');
+        this.terminate(2);
         return [false, ''];
     }
 
-    async getCalculateRemaining(sensor_id, session_id) {
-        this.log.debug('Get future residual oil levels...');
-        const url = `https://api.heizoel24.de/app/api/app/measurement/CalculateRemaining/${session_id}/${sensor_id}/False`;
-        try {
-            const reply = await axios.get(url);
-            if (reply.status === 200) {
-                this.log.debug('Future residual oil levels received');
-                return reply.data;
-            }
-            this.log.debug(`Heizoel24 residual oil levels > Status Code: ${reply.status}`);
-            return 'error';
-        } catch (error) {
-            const errorMsg = error.response?.status
-                ? `Error fetching data: ${error.response.status}`
-                : `Error fetching data: ${error.message || error}`;
-            this.log.error(errorMsg);
-            return 'error';
+    getApiAuthConfig(host = 'https://www.heizoel24.de') {
+        const headers = {};
+        if (this.authCookie && host === 'https://www.heizoel24.de') {
+            headers.Cookie = this.authCookie;
         }
+        if (this.authToken) {
+            headers.Authorization = `Bearer ${this.authToken}`;
+        }
+        return { headers };
+    }
+
+    async getCalculateRemaining(sensor_id) {
+        this.log.debug('Get future residual oil levels...');
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.at', 'https://www.heizoel24.ch'];
+        let lastError = 'unknown';
+        for (const host of hosts) {
+            const url = `${host}/api/customer/dashboard/tank/remaining-curve?sensorId=${sensor_id}`;
+            try {
+                const reply = await axios.get(url, this.getApiAuthConfig(host));
+                if (reply.status === 200) {
+                    this.log.debug(`Future residual oil levels received from ${host}`);
+                    return reply.data;
+                }
+                lastError = `status ${reply.status}`;
+            } catch (error) {
+                lastError = error.response?.status || error.message || error;
+            }
+        }
+        this.log.error(`Future residual oil levels could not be loaded from .de, .at, or .ch: ${lastError}`);
+        return 'error';
+    }
+
+    async getOilUsage(sensor_id) {
+        this.log.debug('Get oil usage...');
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.at', 'https://www.heizoel24.ch'];
+        let lastError = 'unknown';
+        let emptyResponse = null;
+        for (let index = 0; index < hosts.length; index++) {
+            const url = `${hosts[index]}/api/customer/dashboard/tank/oil-usage?sensorId=${sensor_id}`;
+            try {
+                const reply = await axios.get(url, this.getApiAuthConfig(hosts[index]));
+                if (reply.status === 200) {
+                    if (Array.isArray(reply.data) && reply.data.length === 0 && index < hosts.length - 1) {
+                        emptyResponse = reply.data;
+                        continue;
+                    }
+                    this.log.debug(`Oil usage received from ${hosts[index]}`);
+                    return reply.data;
+                }
+                lastError = `status ${reply.status}`;
+            } catch (error) {
+                lastError = error.response?.status || error.message || error;
+            }
+        }
+        if (emptyResponse !== null) {
+            this.log.debug('Oil usage request returned an empty list from the available hosts.');
+            return emptyResponse;
+        }
+        this.log.warn(`Oil consumption could not be loaded from .de, .at, or .ch: ${lastError}`);
+        return null;
     }
 
     async getMexData(username, passwort) {
@@ -251,43 +327,28 @@ class Heizoel24Mex extends utils.Adapter {
 
         this.log.debug('Refresh sensor data cache...');
 
-        const url1 = 'https://www.heizoel24.de/api/customer/mex/dashboard/get';
-
-        try {
-            const authConfig = this.authCookie ? { headers: { Cookie: this.authCookie } } : {};
-            const reply1 = await axios.get(url1, authConfig);
-            if (reply1.status !== 200) {
-                this.log.error('Dashboard data unsuccessful.');
-                return [false, false];
-            }
-
-            if (session_id) {
-                const url2 = `https://api.heizoel24.de/app/api/app/GetOilUsage/${session_id}/False`;
-                try {
-                    const r2 = await axios.get(url2);
-                    if (r2.status === 200) {
-                        this.oil_usage = r2.data;
-                    } else {
-                        this.log.warn('Oil consumption could not be loaded (status ≠ 200).');
-                    }
-                } catch (e) {
-                    this.log.warn(`Error retrieving oil consumption: ${e?.response?.status || e.message}`);
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.ch', 'https://www.heizoel24.at'];
+        let lastError = 'unknown';
+        for (const host of hosts) {
+            const url = `${host}/api/customer/mex/dashboard/get`;
+            try {
+                const reply = await axios.get(url, this.getApiAuthConfig(host));
+                if (reply.status === 200) {
+                    this.log.debug(`Dashboard data successfully received from ${host}.`);
+                    return [reply.data, session_id];
                 }
+                lastError = `status ${reply.status}`;
+            } catch (error) {
+                lastError = error?.response?.status || error.message || error;
             }
-
-            this.log.debug('Dashboard data successfully received.');
-            return [reply1.data, session_id];
-        } catch (error) {
-            const status = error?.response?.status || 'unknown';
-            this.log.error(`Error retrieving dashboard data. Status: ${status}`);
-            this.terminate(1);
         }
-
+        this.log.error(`Dashboard data could not be loaded from .de, .at, or .ch: ${lastError}`);
+        this.terminate(1);
         return [false, false];
     }
 
     async mainRoutine(client, username, passwort, mqtt_active, sensor_id, storeJson, storeDir, reference_month) {
-        const [daten, session_id] = await this.getMexData(username, passwort);
+        const [daten] = await this.getMexData(username, passwort);
         if (daten === false) {
             this.log.error('No data received');
             if (mqtt_active) {
@@ -392,16 +453,13 @@ class Heizoel24Mex extends utils.Adapter {
         }
 
         const sensorId = this.contentItems[1]; // get SensorId
-        let zukunftsDaten = session_id ? await this.getCalculateRemaining(sensorId, session_id) : null;
+        this.oil_usage = await this.getOilUsage(sensorId);
+        let zukunftsDaten = await this.getCalculateRemaining(sensorId);
         if (zukunftsDaten === 'error') {
             this.log.debug('Error. No data received.');
             await this.noDataReceived(sensor_id);
             return false;
         }
-        if (!session_id) {
-            this.log.debug('No legacy SessionId returned. CalculatedRemaining request skipped.');
-        }
-
         if (storeJson) {
             if (zukunftsDaten) {
                 try {
@@ -431,6 +489,24 @@ class Heizoel24Mex extends utils.Adapter {
             } catch {
                 this.log.warn('jsonData.json file not saved. Have ioBroker write permissions in the specified folder?');
             }
+        }
+
+        if (Array.isArray(zukunftsDaten?.ConsumptionCurveResult)) {
+            zukunftsDaten.ConsumptionCurveResult = Object.fromEntries(
+                zukunftsDaten.ConsumptionCurveResult.filter(entry => entry && typeof entry.DateTime === 'string').map(
+                    entry => [entry.DateTime, entry.Value],
+                ),
+            );
+        }
+        if (Array.isArray(this.oil_usage)) {
+            this.oil_usage = {
+                Values: Object.fromEntries(
+                    this.oil_usage
+                        .filter(entry => entry && entry.IsSeparator !== true)
+                        .map(entry => [entry.TimeStamp || entry.DateTime, entry.Usage])
+                        .filter(([date, value]) => typeof date === 'string' && Number.isFinite(Number(value))),
+                ),
+            };
         }
 
         if (zukunftsDaten) {
