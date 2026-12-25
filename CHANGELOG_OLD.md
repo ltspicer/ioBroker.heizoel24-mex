@@ -1,4 +1,8 @@
 # Older changes
+## 1.10.0 (2026-05-29)
+
+- More translations added
+
 ## 1.9.3 (2026-05-29)
 
 - Translation issues resolved

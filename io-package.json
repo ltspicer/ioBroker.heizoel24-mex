@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "heizoel24-mex",
-    "version": "1.10.4",
+    "version": "1.10.5",
     "news": {
+      "1.10.5": {
+        "en": "new translation IT, PT, FR in common.news",
+        "de": "Neue Übersetzung IT, PT, FR gemeinsam.news",
+        "ru": "новый перевод IT, PT, FR в common.news",
+        "pt": "nova tradução IT, PT, FR em common.news",
+        "nl": "nieuwe IT-vertaling, PT, FR in common.news",
+        "fr": "nouvelle traduction IT, PT, FR en commun.news",
+        "it": "nuova traduzione IT, PT, FR in common.news",
+        "es": "nueva traducción IT, PT, FR en common.news",
+        "pl": "nowe tłumaczenie IT, PT, FR w common.news",
+        "uk": "новий переклад IT, PT, FR спільно. Новини",
+        "zh-cn": "常见的新翻译 IT、PT、FR。news"
+      },
       "1.10.4": {
         "en": "Bugfix Sensor ID",
         "de": "Bugfix Sensor-ID",
@@ -80,19 +93,6 @@
         "pl": "Kwestie tłumaczeń rozwiązane",
         "uk": "Вирішені питання перекладу",
         "zh-cn": "翻译问题得到解决"
-      },
-      "1.9.2": {
-        "en": "Fix: Prevent crash on network errors by safely handling axios exceptions…\nIssues E0036 & E5050 resolved",
-        "de": "Fix: Verhindern Sie Crash auf Netzwerkfehlern, indem Sie axios Ausnahmen sicher behandeln..\nE0036 & E505050 gelöst",
-        "ru": "Исправление: Предотвращение сбоев в сетевых ошибках путем безопасной обработки исключений аксиоса\nВопросы E0036 и E5050 решены",
-        "pt": "Corrigir: Evitar falha em erros de rede, manuseando com segurança exceções axios..\nQuestões E0036 e E5050 resolvidas",
-        "nl": "Fix: Voorkom crash op netwerkfouten door veilig omgaan met axios uitzonderingen..\nProblemen E0036 & E5050 opgelost",
-        "fr": "Correction: Prévenir les pannes sur les erreurs réseau en gérant en toute sécurité les exceptions axios..\nRésolution des problèmes E0036 et E5050",
-        "it": "Fisso: Prevenire crash sugli errori di rete, manipolando in modo sicuro le eccezioni di assi..\nE0036 & E5050 risolto",
-        "es": "Corrección: Evitar el accidente en errores de red manejando con seguridad excepciones axios..\nProblemas resueltos E0036 & E5050",
-        "pl": "Fix: Zapobieganie awarii błędów sieci przez bezpieczną obsługę wyjątków axios..\nKwestie E0036 & E5050 rozwiązane",
-        "uk": "Виправлення: Запобігання аварії на мережевих помилках шляхом безпечної обробки..\nПитання E0036 та E5050 вирішуються",
-        "zh-cn": "修正: 通过安全处理轴码例外来防止网络错误的崩溃..\nE0036和E5050问题得到解决"
       }
     },
     "titleLang": {
