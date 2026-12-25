@@ -225,7 +225,7 @@ class Heizoel24Mex extends utils.Adapter {
         }
 
         // The current dashboard data endpoints use the website's Bearer token.
-        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.at', 'https://www.heizoel24.ch'];
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.ch', 'https://www.heizoel24.at'];
         let tokenError = 'no successful response';
         for (const host of hosts) {
             try {
@@ -270,7 +270,7 @@ class Heizoel24Mex extends utils.Adapter {
 
     async getCalculateRemaining(sensor_id) {
         this.log.debug('Get future residual oil levels...');
-        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.at', 'https://www.heizoel24.ch'];
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.ch', 'https://www.heizoel24.at'];
         let lastError = 'unknown';
         for (const host of hosts) {
             const url = `${host}/api/customer/dashboard/tank/remaining-curve?sensorId=${sensor_id}`;
@@ -291,7 +291,7 @@ class Heizoel24Mex extends utils.Adapter {
 
     async getOilUsage(sensor_id) {
         this.log.debug('Get oil usage...');
-        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.at', 'https://www.heizoel24.ch'];
+        const hosts = ['https://www.heizoel24.de', 'https://www.heizoel24.ch', 'https://www.heizoel24.at'];
         let lastError = 'unknown';
         let emptyResponse = null;
         for (let index = 0; index < hosts.length; index++) {
@@ -388,7 +388,18 @@ class Heizoel24Mex extends utils.Adapter {
             );
         }
 
-        const items = datenJson['Items'][sensor_id - 1];
+        const itemsList = datenJson['Items'];
+        if (!Array.isArray(itemsList) || itemsList.length === 0) {
+            this.log.error('Dashboard data did not contain any MEX items.');
+            await this.noDataReceived(sensor_id);
+            return false;
+        }
+        const items = itemsList.length === 1 ? itemsList[0] : itemsList[sensor_id - 1];
+        if (!items) {
+            this.log.error(`Configured sensor index ${sensor_id} is not present in the dashboard items.`);
+            await this.noDataReceived(sensor_id);
+            return false;
+        }
 
         // Rohwert von Batteriespannung holen
         const rawBattery = items?.Battery;
