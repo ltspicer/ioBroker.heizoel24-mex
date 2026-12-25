@@ -1,4 +1,8 @@
 # Older changes
+## 1.9.3 (2026-05-29)
+
+- Translation issues resolved
+
 ## 1.9.2 (2026-05-26)
 
 - Fix: Prevent crash on network errors by safely handling axios exceptions…

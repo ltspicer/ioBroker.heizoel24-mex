@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "heizoel24-mex",
-    "version": "1.10.3",
+    "version": "1.10.4",
     "news": {
+      "1.10.4": {
+        "en": "Bugfix Sensor ID",
+        "de": "Bugfix Sensor-ID",
+        "ru": "Исправление: идентификатор датчика",
+        "pt": "Bugfix Sensor ID",
+        "nl": "Sensor-ID voor probleemoplossing",
+        "fr": "Bugfix Sensor ID",
+        "it": "Bugfix Sensor ID",
+        "es": "ID del sensor Bugfix",
+        "pl": "Identyfikator czujnika błędów",
+        "uk": "Виправлено ідентифікатор датчика",
+        "zh-cn": "错误修正传感器 ID"
+      },
       "1.10.3": {
         "en": "JSONs are being received again.\nJsonForEcharts are being generated again.",
         "de": "JSONs werden wieder empfangen.\nJSONForeCharts werden wieder generiert.",
@@ -80,19 +93,6 @@
         "pl": "Fix: Zapobieganie awarii błędów sieci przez bezpieczną obsługę wyjątków axios..\nKwestie E0036 & E5050 rozwiązane",
         "uk": "Виправлення: Запобігання аварії на мережевих помилках шляхом безпечної обробки..\nПитання E0036 та E5050 вирішуються",
         "zh-cn": "修正: 通过安全处理轴码例外来防止网络错误的崩溃..\nE0036和E5050问题得到解决"
-      },
-      "1.9.1": {
-        "en": "Fix: Prevent crash on network errors by safely handling axios exceptions & Remove unused main1.js backup file",
-        "de": "Fix: Verhindern Sie Crash auf Netzwerkfehlern, indem Sie axios Ausnahmen sicher handhaben & Entfernen Sie ungenutzte main1.js Backup-Datei",
-        "ru": "Исправление: Предотвращение сбоев в сетевых ошибках путем безопасной обработки исключений axios и удаления неиспользованного файла резервного копирования main1.js",
-        "pt": "Corrigir: Evitar falha em erros de rede, manuseando com segurança exceções axios e remover o arquivo de backup main1.js não utilizado",
-        "nl": "Fix: Voorkom crash op netwerkfouten door veilig omgaan met axio's uitzonderingen & Verwijder ongebruikte main1.js back-upbestand",
-        "fr": "Correction: Prévenir les accidents en cas d'erreurs réseau en gérant en toute sécurité les exceptions axios et supprimer le fichier de sauvegarde main1.js inutilisé",
-        "it": "Fix: Prevenire il crash sugli errori di rete, manipolando in modo sicuro le eccezioni di assio & Remove inused main1.js file di backup",
-        "es": "Fijación: Evitar el fallo en errores de red manejando con seguridad excepciones axios < Eliminar archivo de copia de seguridad no utilizado main1.js",
-        "pl": "Fix: Zapobieganie awarii błędów sieciowych przez bezpieczną obsługę wyjątków axios & Usuń niewykorzystany plik kopii zapasowej main1.js",
-        "uk": "Виправлення: Запобігти збиток на мережевих помилках, безпечно обробляти винятки axios та видалити невикористаний файл резервного копіювання основних1.js",
-        "zh-cn": "修复: 安全处理 arxios 例外并删除未使用的主机1.js 备份文件, 防止网络错误发生崩溃"
       }
     },
     "titleLang": {
